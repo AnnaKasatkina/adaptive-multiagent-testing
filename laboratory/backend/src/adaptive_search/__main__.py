@@ -9,7 +9,7 @@ from .search import METHODS, Plan, run_session, verify_witnesses
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--algorithm", choices=("local", "maxsum"), default="local")
+    parser.add_argument("--algorithm", choices=("local", "maxsum", "distance-vector"), default="local")
     parser.add_argument("--profile", default="development")
     parser.add_argument("--method", choices=METHODS, default="guided")
     parser.add_argument("--seed", type=int, default=0)
@@ -21,6 +21,11 @@ def main():
         from .maxsum_adapter import MaxSumProblem, maxsum_profile
 
         problem = MaxSumProblem(maxsum_profile(args.profile))
+    elif args.algorithm == "distance-vector":
+        from .distance_vector import profile
+        from .distance_vector_adapter import DistanceVectorProblem
+
+        problem = DistanceVectorProblem(profile(args.profile))
     else:
         from .local import LocalProblem, local_profile
 

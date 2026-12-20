@@ -9,6 +9,8 @@ from random import Random
 from time import perf_counter, process_time
 from typing import Any, Protocol
 
+from cp1.recording import digest
+
 
 Key = tuple[str, str, int]
 Run = dict[str, Any]
@@ -239,8 +241,10 @@ def verify_witnesses(problem: Problem, session: Session) -> list[dict]:
         if not (audit.get("valid", False) if isinstance(audit, dict) else audit):
             raise ValueError(f"witness for {signature} is invalid: {audit}")
         repeated = problem.replay(run)
-        old = [x["state_hash"] for x in run["trace"]]
-        new = [x["state_hash"] for x in repeated["trace"]]
+        # Subjects which do not store per-event state digests expose their complete
+        # canonical event records. Compare those rather than requiring a CP1 schema.
+        old = [x["state_hash"] if "state_hash" in x else digest(x) for x in run["trace"]]
+        new = [x["state_hash"] if "state_hash" in x else digest(x) for x in repeated["trace"]]
         if not old or old != new or _outcome(repeated)[0] != signature:
             raise ValueError(f"inexact witness replay for {signature}")
         result.append(dict(signature=signature, events=_events(repeated),
