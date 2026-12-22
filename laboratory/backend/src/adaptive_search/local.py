@@ -314,7 +314,10 @@ def _effects(windows, shifts, span):
 
     old_contribution = (message["value"] - windows[old]["before"]) / 7
     direction = "earlier" if new < old else "later"
-    sign = lambda value: int(value > epsilon) - int(value < -epsilon)
+
+    def sign(value):
+        return int(value > epsilon) - int(value < -epsilon)
+
     if peak <= epsilon:
         return old_contribution, new_contribution, 0.0, "local:neutral"
     impact = 1 + sum(peak - epsilon > span * threshold for threshold in (0.001, 0.01, 0.1))

@@ -6,6 +6,7 @@
 **/.ruff_cache/
 **/*.egg-info/
 **/dist/
+/laboratory/backend/build/
 **/*.tsbuildinfo
 *.py[cod]
 *.log

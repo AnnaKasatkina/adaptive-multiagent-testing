@@ -241,7 +241,6 @@ def replay(result):
 def audit_transport(result):
     """Independently reconstruct the physical timers, FIFO and current inboxes."""
     config, trace = result["config"], result["trace"]
-    n = len(config["unary"])
     bounds = config["delay_ms"]
     latest, last_due, sent, delivered = {}, {}, {}, set()
     expected, serial = [], 0
