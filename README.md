@@ -1,89 +1,165 @@
 # Адаптивное тестирование асинхронных мультиагентных систем
 
-Feedback-guided testing of asynchronous multi-agent systems with event-driven simulation and reproducible execution traces.
+[![Algorithm CI](https://github.com/AnnaKasatkina/adaptive-multiagent-testing/actions/workflows/algorithm-ci.yml/badge.svg)](https://github.com/AnnaKasatkina/adaptive-multiagent-testing/actions/workflows/algorithm-ci.yml)
 
-Код ВКР «Разработка и исследование метода адаптивного тестирования асинхронных мультиагентных программных систем на основе обратной связи».
+Feedback-guided testing of asynchronous multi-agent systems.
 
-Стенд проверяет, как задержки сообщений и порядок событий влияют на взаимодействующих агентов. Он задаёт допустимое расписание, сохраняет решения среды и позволяет точно повторить траекторию или продолжить исполнение из сохранённого префикса.
+Программная реализация ВКР «Разработка и исследование метода адаптивного тестирования асинхронных мультиагентных программных систем на основе обратной связи».
+
+Метод ищет разнообразные неблагоприятные исполнения при ограниченном бюджете запусков. Сведения о прошлых испытаниях позволяют выбирать перспективные изменения входных условий и расписания. Автоматическая версия описывает поведение по наблюдаемым траекториям агентов без заранее заданных названий ошибок.
+
+## Как работает метод
+
+1. На независимых опорных условиях выполняется каталог допустимых вмешательств. Для каждого исполнения сохраняются наблюдения и проверенный исход, если доступен предметный монитор.
+2. На новом условии выполняется исходный запуск ROOT. По его ответу и опорному банку выбирается следующее вмешательство.
+3. POOL-TAIL повышает приоритет действий, которые в банке приводили к редко достижимым исходам. Обратная связь по текущим ответам позволяет изменить веса опорных условий и учесть уже найденные типы.
+4. Автоматический метод использует 35 численных признаков траектории в пяти временных окнах. Опция с эталоном добавляет 20 признаков численного отклонения. Группы строятся по опорным данным, необычность оценивается по расстоянию до исполнений из разных опорных блоков и редкости группы. Новый ответ уточняет веса банка, повторное наблюдение необычной категории уменьшает её приоритет.
+5. Независимый монитор проверяет допустимость исполнения и неблагоприятный исход. В журнале сохраняются выбранное действие, наблюдение, конфигурация, seed, отпечаток исполнения и стоимость проверки.
+
+Полный каталог для трёх основных задач содержит ROOT и 168 вмешательств, включая адресованные задержки сообщений, интервалы агентов, начальные данные и статические изменения графа. При бюджете 50 каждый метод может проверить 50 различных действий из 169. Сравниваемые методы получают одинаковое меню.
+
+| Политика CLI | Информация для выбора |
+| --- | --- |
+| `random` | Равномерный выбор среди оставшихся действий |
+| `pool-tail` | Проверенные исходы банка и ответы текущей сессии |
+| `pool-fixed` | Проверенные исходы банка с фиксированными весами и без обновления множества обнаруженных типов |
+| `automatic` | Автоматические категории и признаки наблюдаемых траекторий |
+| `automatic-residual` | Траектории и численное отклонение от эталона |
+| `automatic-fixed` | Вариант с эталоном и фиксированными весами банка |
+
+Число групп определяется эвристикой от объёма опоры. Для 32 опорных условий используется до 11 прототипов. Настройки описания фиксируются до проверки на новых условиях.
+
+## Исследовательские результаты
+
+Реализация развёрнута локально и используется для вычислительных экспериментов на «Локальном», Max-Sum и распределённом Беллмане — Форде. Дополнительно проверено подключение RAPS.
+
+Единица основной оценки — независимо подтверждённая редкая пара «условие, тип неблагоприятного исхода». Тип отсутствует в ROOT и достижим одним или двумя вмешательствами из оставшихся 168. Горизонт исполнения составляет 60 модельных секунд.
+
+### Физическое сравнение POOL-TAIL со случайным поиском (I10–I11)
+
+Каждый метод получил 50 попыток на условие. Исследовано по 1 024 парных условия для каждой системы. Фиксированный POOL дополнительно рассчитан по физически сохранённым ответам I10 с доступом только к выбранным действиям.
+
+| Алгоритм | Случайный | POOL-TAIL | Фиксированный POOL |
+| --- | ---: | ---: | ---: |
+| «Локальный» | 39 | 80 | 86 |
+| Max-Sum | 118 | 160 | 204 |
+| Беллман — Форд | 56 | 97 | 107 |
+
+На 512 свежих условиях «Локального» и маршрутизации полный POOL-TAIL обнаружил соответственно 40 против 19 и 54 против 31 у RANDOM. Сравнения прошли поправку Холма. Физическая строка Max-Sum в I10 использует описательный контроль I07. Анализ I11 показал основной вклад опорного банка и ограниченную эффективность текущего правила обновления по ответам.
+
+### Автоматическое описание поведения (I13)
+
+| Алгоритм | Условия | Случайный | Авто по трассам | Авто с эталоном |
+| --- | ---: | ---: | ---: | ---: |
+| «Локальный» | 96 | 4 | 12 | 12 |
+| Max-Sum | 512 | 60 | 92 | 85 |
+| Беллман — Форд | 512 | 17 | 17 | 23 |
+
+В основном семействе шести сравнений модели с эталоном ни одно не достигло порога значимости 0,05 после поправки Холма. Для поиска по траекториям Max-Sum выполнена отдельная подтверждающая проверка на 512 условиях, ранее не использовавшихся автоматическим методом.
+
+| Метод | Найдено из 164 достижимых редких пар |
+| --- | ---: |
+| Автоматический поиск по траекториям | **110** |
+| Физический случайный поиск | 64 |
+| POOL-TAIL | 88 |
+| Фиксированный POOL | 112 |
+
+Парное сравнение автоматического и случайного поиска дало +8,98 находки на 100 условий, 95% ДИ [5,19; 12,78], `p = 0,00000958`. Разность относительно фиксированного POOL статистически неопределённа. В дополнительной проверке RAPS при четырёх попытках из восьми автоматический и фиксированный поиск обнаружили по 37 редких пар против 26 у случайного на 40 условиях (`p = 0,000977` для автоматического против случайного).
+
+Соответствие автоматически выделяемых категорий предметным типам остаётся частичным. Полная стоимость исследований включает подготовку банка, независимую проверку и контрольные повторы.
+
+## Быстрый запуск
+
+Требуются Python 3.12 и [uv](https://docs.astral.sh/uv/). Все команды выполняются из корня репозитория.
+
+```shell
+uv sync --project laboratory/backend --locked --extra test --python 3.12
+```
+
+Пример на Max-Sum. Подготавливаются четыре опорных условия по восемь действий, затем автоматический и случайный методы получают по четыре попытки на отдельном условии.
+
+```shell
+uv run --project laboratory/backend --no-sync python -m adaptive_search.finite collect --algorithm maxsum --families C --start-block 1000 --blocks 4 --demo --output local-data/maxsum-bank.json
+uv run --project laboratory/backend --no-sync python -m adaptive_search.finite search --bank local-data/maxsum-bank.json --family C --block 2000 --trials 4 --seed 42 --method automatic --output local-data/maxsum-auto.json
+uv run --project laboratory/backend --no-sync python -m adaptive_search.finite search --bank local-data/maxsum-bank.json --family C --block 2000 --trials 4 --seed 42 --method random --output local-data/maxsum-random.json
+```
+
+При сборе банка можно выбрать `local` или `distance-vector` вместо `maxsum`. В JSON-файлах в `local-data/` поле `rows` содержит оплаченные исполнения, `decisions` — последовательность выбора, `found` — подтверждённые неблагоприятные типы. Технические ошибки отражаются в статусах. Это короткая проверка работоспособности поискового цикла.
+
+## Воспроизведение исследований
+
+Полный каталог используется без флага `--demo`. В I13 применяются четыре семейства C–F, 60 модельных секунд и 50 испытаний на условие.
+
+| Алгоритм | Начальный блок банка / число блоков | Проверочные блоки I13 |
+| --- | --- | --- |
+| «Локальный» | 5501000 / 8 | 5653048–5653071 |
+| Max-Sum | 5501000 / 8 | 5693000–5693127 |
+| Беллман — Форд | 5641000 / 8 | 5683000–5683127 |
+
+Банк POOL-TAIL содержит 24 блока вместо восьми в тех же семействах. Для основной серии seed выбора вычисляется как `salt(130823555, algorithm, family, block)` из `adaptive_search.finite.pool_tail`. В независимой проверке Max-Sum использовались блоки 5623000–5623127 и константа 823555. Для каждого блока выполняются четыре семейства.
+
+Пример одного условия независимой проверки Max-Sum с полным пространством.
+
+```shell
+uv run --project laboratory/backend --no-sync python -m adaptive_search.finite collect --algorithm maxsum --start-block 5501000 --blocks 8 --output local-data/maxsum-full-bank.json
+uv run --project laboratory/backend --no-sync python -m adaptive_search.finite search --bank local-data/maxsum-full-bank.json --family C --block 5623000 --trials 50 --seed 728286172669121360 --method automatic --output local-data/maxsum-confirm-C-5623000.json
+uv run --project laboratory/backend --no-sync python -m adaptive_search.finite search --bank local-data/maxsum-full-bank.json --family C --block 5623000 --trials 50 --seed 728286172669121360 --method random --output local-data/maxsum-confirm-random-C-5623000.json
+```
+
+Подготовка такого банка требует 5 408 физических исполнений. Для независимой оценки редкости после завершения поиска создаётся один экземпляр `Subject(task, family, block)` из `adaptive_search.finite.subjects`. Его метод `run(action)` вызывается для всех действий в порядке `ACTIONS` из `adaptive_search.finite.menu`. Типы из ROOT исключаются, среди оставшихся подсчитываются типы с одним или двумя носителями. Для проверки исторических агрегатов I10–I13 использовались полные физические панели, журналы и протоколы из отдельного исследовательского архива. Команды выше воспроизводят физический поиск из реализации.
+
+## Подключение другой мультиагентной системы
+
+Общий интерфейс работает с наблюдениями состояний и конечным каталогом действий. Для нового алгоритма нужны:
+
+- Идентификаторы допустимых действий с ROOT на первом месте. Во всех опорных условиях каталог одинаковый.
+- Опорные записи как минимум из четырёх независимых блоков на семейство. Каждая содержит `family`, `block`, `action`, `times_ms`, `states`, `edges`, при необходимости `categorical` и `residual`. Допустим компактный вектор из `observation.describe`.
+- Функция `run(action)`, выполняющая выбранное вмешательство и возвращающая наблюдение в таком же формате. Для предметной оценки качества используется независимый монитор.
+
+```python
+from adaptive_search.finite.automatic_session import train, search
+
+# reference — опорные наблюдения, actions — общий каталог с ROOT в начале.
+# run — исполнитель одного выбранного действия.
+model = train(reference, actions)
+result = search(model, family="C", seed=42, budget=4, run=run)
+```
+
+Для построения и применения каталога вне поисковой сессии доступна команда `python -m adaptive_search.finite.onboard --help`. Пример подключения RAPS использует восемь временных конфигураций.
+
+```shell
+uv run --project laboratory/backend --no-sync python -m adaptive_search.finite collect --algorithm raps --configuration laboratory/scenarios/ring-events.json --blocks 4 --output local-data/raps-bank.json
+uv run --project laboratory/backend --no-sync python -m adaptive_search.finite search --bank local-data/raps-bank.json --family ring --block 2000 --trials 4 --method automatic --output local-data/raps-search.json
+```
+
+## Устройство реализации
 
 | Компонент | Назначение |
 | --- | --- |
-| [Событийная лаборатория](laboratory/backend/src/cp1/) | «Локальный» и RAPS, транспорт FIFO, запись, проверка, повтор и ветвление |
-| [Поисковый цикл](laboratory/backend/src/adaptive_search/) | Адаптеры «Локального», Max-Sum и маршрутизации, выбор испытаний и учёт затрат |
-| [Поиск по банку исполнений](laboratory/backend/src/adaptive_search/finite/) | POOL-TAIL, фиксированный POOL и автоматические признаки поведения |
-| [Max-Sum](laboratory/backend/src/adaptive_search/maxsum.py) | Асинхронное распределение каналов и точный эталон малой задачи |
-| [Distance-vector](laboratory/backend/src/adaptive_search/distance_vector.py) | Распределённый Беллман — Форд до общего назначения, с проверкой по Дейкстре |
-| [Веб-интерфейс](laboratory/frontend/) | Редактор условий консенсуса, просмотр исполнения и сохранённых сравнений |
-| [Входные конфигурации](laboratory/scenarios/) | Малые примеры графов для запуска |
-| [Тесты Python](laboratory/backend/tests/), [тесты TypeScript](laboratory/frontend/tests/) | Свойства алгоритмов, транспорта, повторения и поискового цикла |
+| [adaptive_search/finite](laboratory/backend/src/adaptive_search/finite/) | Каталог действий, POOL-TAIL, построение признаков, автоматический поиск |
+| [adaptive_search/search.py](laboratory/backend/src/adaptive_search/search.py) | Общий контракт адаптера и предшествующие поисковые стратегии |
+| [cp1](laboratory/backend/src/cp1/) | Событийный движок, FIFO, проверка трасс, повтор и ветвление |
+| [local.py](laboratory/backend/src/adaptive_search/local.py), [maxsum.py](laboratory/backend/src/adaptive_search/maxsum.py), [distance_vector.py](laboratory/backend/src/adaptive_search/distance_vector.py) | Численные алгоритмы и их исполнение |
+| [tests](laboratory/backend/tests/) | Проверка поискового цикла, бюджетов, допустимости и поведения исполнителей |
 
-## Установка и запуск
+## Автоматические проверки
 
-Нужны Python 3.12. Для интерфейса также нужны Node.js 22+ и pnpm 11. Из корня репозитория на Windows:
+GitHub Actions запускает Python CI при каждом push и pull request. Проверяются Ruff для поисковой реализации, модульные тесты алгоритмов, короткий физический поиск и сборка Python-пакета. Длинные экспериментальные серии выполняются отдельно.
 
-```powershell
-.\laboratory\scripts\setup.ps1
-.\laboratory\scripts\start.ps1
-```
-
-Страница доступна на <http://127.0.0.1:8765>. У `start.ps1` есть параметры `-Port` и `-DataPath`. Скрипт установки принимает явные пути `-PythonPath`, `-NodePath` и `-PnpmPath`.
-
-Для расчётного режима в отдельном окружении Python 3.12:
+Основную группу тестов поиска можно запустить одной командой.
 
 ```shell
-python -m pip install -e "./laboratory/backend[test]"
-python -m pytest laboratory/backend/tests -m "not spade"
-python -m cp1 run --configuration laboratory/scenarios/ring-events.json --seed 42 --output local-data/ring.zip
-python -m cp1 verify local-data/ring.zip
-python -m cp1 replay local-data/ring.zip --output local-data/ring-replay.zip
-python -m adaptive_search --algorithm maxsum --profile tree --trials 1 --warmup 1 --method independent --seed 42
-python -m adaptive_search --algorithm distance-vector --profile development --trials 1 --warmup 1 --method independent --seed 42
+uv run --project laboratory/backend --no-sync pytest -q laboratory/backend/tests/test_finite_search.py
 ```
 
-`--algorithm local` включает «Локальный». `--profile development` выбирает рабочий пример адаптера. `--output local-data/search.json` сохраняет журнал одной сессии. Все параметры показывает `python -m adaptive_search --help`. Max-Sum и distance-vector доступны в расчётном режиме. Веб-интерфейс предназначен для консенсуса.
+Полный состав проверок задан в [algorithm-ci.yml](.github/workflows/algorithm-ci.yml).
 
-### Поиск по банку прошлых исполнений
+## Дополнительный интерфейс лаборатории
 
-Для поиска с фиксированным каталогом действий используется `adaptive_search.finite`. Сначала строится банк независимых опорных условий, затем метод выбирает ограниченное число вмешательств на новом условии.
+Веб-интерфейс предназначен для ручной настройки и наблюдения за консенсусом. Для него нужны Node.js 22+ и pnpm 11. На Windows предусмотрены команды `.\laboratory\scripts\setup.ps1` и `.\laboratory\scripts\start.ps1`. После запуска интерфейс доступен на http://127.0.0.1:8765. Расчётный режим поиска использует Python CLI.
 
-```shell
-python -m adaptive_search.finite collect --algorithm maxsum --families C --start-block 1000 --blocks 4 --demo --output local-data/maxsum-bank.json
-python -m adaptive_search.finite search --bank local-data/maxsum-bank.json --family C --block 2000 --trials 4 --seed 42 --method automatic --output local-data/maxsum-auto.json
-python -m adaptive_search.finite search --bank local-data/maxsum-bank.json --family C --block 2000 --trials 4 --seed 42 --method random --output local-data/maxsum-random.json
-```
+## Источники и лицензия
 
-В этом коротком примере используется восемь действий. Для полного каталога уберите `--demo` и задайте `--trials 50` при поиске. Полный каталог содержит исходный запуск ROOT и 168 различных вмешательств: адресованные задержки и интервалы, изменения исходных данных и статического графа, сочетания этих операций. Опорный банк можно собрать для семейств C, D, E и F. Для `local` и `distance-vector` используется тот же командный интерфейс.
+«Локальный» основан на [mean_consensus_spade](https://github.com/AnnaKasatkina/mean_consensus_spade). Копия и исходная лицензия сохранены в [vendor](laboratory/vendor/mean_consensus_spade/). RAPS опирается на [Spiridonoff и соавт.](https://jmlr.org/papers/v21/18-813.html), Max-Sum — на [Zivan и соавт.](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.CP.2021.60).
 
-| Политика | Информация, доступная при выборе |
-| --- | --- |
-| `random` | Равномерный выбор из оставшихся действий |
-| `pool-tail` | Проверенные исходы прошлых опытов и ответы текущей сессии |
-| `pool-fixed` | Проверенные исходы банка, веса которого фиксированы |
-| `automatic` | Признаки наблюдаемых траекторий и автоматически построенные категории |
-| `automatic-residual` | Те же признаки с численным отклонением от эталона |
-| `automatic-fixed` | Автоматический вариант с эталоном и фиксированными весами банка |
-
-Автоматическая версия описывает каждое исполнение показателями изменений, возвратов и согласованности в пяти окнах времени. Необычность определяется расстоянием до опорных исполнений и редкостью группы. Число прототипов ограничивается эвристикой, зависящей от числа независимых опорных условий. Независимый монитор проверяет неблагоприятные исходы отдельно. Подготовка банка и проверка повторов требуют отдельных вычислений. Выходной JSON содержит выбранные действия, проверенные исходы, отпечатки и расходы на исполнение и проверку.
-
-Для RAPS предусмотрен отдельный каталог из восьми временных конфигураций. Пример подключения через наблюдения:
-
-```shell
-python -m adaptive_search.finite collect --algorithm raps --configuration laboratory/scenarios/ring-events.json --blocks 4 --output local-data/raps-bank.json
-python -m adaptive_search.finite search --bank local-data/raps-bank.json --family ring --block 2000 --trials 4 --method automatic --output local-data/raps-search.json
-```
-
-Новый исполнитель может использовать `adaptive_search.finite.automatic_session.train(reference, actions)` и `search(model, family, seed, budget, run)`. Каждая опорная запись содержит `family`, `block`, `action`, `times_ms`, `states`, `edges` и при необходимости `categorical` или `residual`. Допустим также компактный вектор, полученный из `observation.describe`. Callback `run(action)` запускает только выбранное вмешательство и возвращает наблюдение. Для построения и применения каталога вне поисковой сессии доступна команда `python -m adaptive_search.finite.onboard --help`.
-
-## Архитектура
-
-- `cp1.event_engine` выбирает времена в миллисекундах, доставляет сообщения через FIFO и записывает состояния. `cp1.event_validator` проверяет запись отдельно от исполнителя.
-- `adaptive_search.search.Problem` задаёт общий контракт. Адаптер исполняет сценарий, строит предложения, повторяет запись и валидирует её. Политика работает через этот контракт.
-- `adaptive_search.finite` реализует отбор по общему конечному каталогу. Модули `menu` и `subjects` материализуют и выполняют выбранные вмешательства, `pool_tail` и `search_automatic` выбирают испытания, `observation` и `typing_model` описывают поведение. Проверка численного исхода отделена от выбора.
-- Сигналы сообщений находятся в `adaptive_search.fuzz_feedback`, предвестники точек ветвления — в `adaptive_search.early_cut`. Сравнение по обработанным событиям включает повтор префикса.
-- «Локальный» основан на [mean_consensus_spade](https://github.com/AnnaKasatkina/mean_consensus_spade). Копия и лицензия сохранены в [vendor](laboratory/vendor/mean_consensus_spade/). RAPS опирается на [Spiridonoff и соавт.](https://jmlr.org/papers/v21/18-813.html), Max-Sum — на [Zivan и соавт.](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.CP.2021.60).
-
-Репозиторий содержит реализацию, тесты, входные конфигурации и файлы зависимостей. Результаты испытаний, отчёты, презентации и базы истории хранятся локально. Для выходных файлов предназначена игнорируемая папка `local-data/`.
-
-## Лицензия
-
-Код проекта распространяется по [лицензии MIT](LICENSE). Для включённой копии `mean_consensus_spade` сохранена [лицензия исходного проекта](laboratory/vendor/mean_consensus_spade/LICENSE).
+Код проекта распространяется по [лицензии MIT](LICENSE).

@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from copy import deepcopy
 
 import numpy as np
@@ -160,3 +162,67 @@ def test_campaign_never_provides_unpaid_target_results(monkeypatch):
         assert calls[0] == "ROOT" and len(set(calls)) == 3
     with pytest.raises(ValueError, match="outside"):
         campaign(bank, "C", 0, 42, 3, "automatic")
+
+
+def test_live_search_smoke(tmp_path):
+    """Exercise the real CLI, including bank generation and independent checks."""
+    bank_path = tmp_path / "bank.json"
+    command = [sys.executable, "-m", "adaptive_search.finite"]
+    subprocess.run(
+        [
+            *command,
+            "collect",
+            "--algorithm",
+            "maxsum",
+            "--families",
+            "C",
+            "--start-block",
+            "1000",
+            "--blocks",
+            "4",
+            "--demo",
+            "--output",
+            str(bank_path),
+        ],
+        check=True,
+    )
+    bank = json.loads(bank_path.read_text(encoding="utf-8"))
+    assert len(bank["records"]) == 32
+    assert all(row["status"] == "ok" for row in bank["records"])
+    assert tuple(bank["actions"]) == DEMO_ACTIONS
+
+    fingerprints = {}
+    for method in ("random", "pool-tail", "pool-fixed", "automatic"):
+        output = tmp_path / f"{method}.json"
+        subprocess.run(
+            [
+                *command,
+                "search",
+                "--bank",
+                str(bank_path),
+                "--family",
+                "C",
+                "--block",
+                "2000",
+                "--trials",
+                "4",
+                "--seed",
+                "42",
+                "--method",
+                method,
+                "--output",
+                str(output),
+            ],
+            check=True,
+        )
+        result = json.loads(output.read_text(encoding="utf-8"))
+        rows = result["rows"]
+        actions = [row["action"] for row in rows]
+        assert len(actions) == len(set(actions)) == result["budget"] == 4
+        assert actions[0] == "ROOT" and set(actions) <= set(DEMO_ACTIONS)
+        assert actions == [row["action"] for row in result["decisions"]]
+        assert all(row["status"] == "ok" and row["events"] > 0 for row in rows)
+        assert result["found"] == sorted({row["label"] for row in rows if row["label"]})
+        for row in rows:
+            expected = fingerprints.setdefault(row["action"], row["raw_hash"])
+            assert row["raw_hash"] == expected

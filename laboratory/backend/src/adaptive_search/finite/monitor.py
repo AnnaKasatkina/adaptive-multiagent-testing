@@ -85,7 +85,9 @@ def local_trajectory(problem, observations):
     if not times or times[0] != 0 or times[-1] != horizon:
         raise ValueError("incomplete time horizon")
     # Right-continuous held states: an observation at exact timestamp replaces the preceding layer.
-    index = lambda t: bisect.bisect_right(times, t) - 1
+    def index(t):
+        return bisect.bisect_right(times, t) - 1
+
     error = [max(abs(y - mean) for y in v) / span for v in states]
     spread = [(max(v) - min(v)) / span for v in states]
     precise = 0.001

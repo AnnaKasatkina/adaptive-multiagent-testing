@@ -74,7 +74,8 @@ class LocalCut(unittest.TestCase):
 
     def test_waiting_uses_inbox_and_partial_layer_is_rejected(self):
         c,s = fixture()
-        a=s['agents']['r'];a.update(phase='waiting', inbox=a['batch'], batch=[])
+        a=s['agents']['r']
+        a.update(phase='waiting', inbox=a['batch'], batch=[])
         self.assertEqual(LocalSignal(c).observe(s)[0]['batch_count'],7)
         s['timers']['send']['time_ms']=s['time_ms']
         with self.assertRaisesRegex(ValueError,'partially processed'):
